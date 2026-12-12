@@ -3,6 +3,7 @@ Tests for the parts of jsonschema related to the :kw:`format` keyword.
 """
 
 from unittest import TestCase
+import re
 
 from jsonschema import FormatChecker, ValidationError
 from jsonschema.exceptions import FormatError
@@ -89,3 +90,32 @@ class TestFormatChecker(TestCase):
             repr(checker),
             "<FormatChecker checkers=['bar', 'baz', 'foo']>",
         )
+
+
+class TestRegexFormat(TestCase):
+    def test_invalid_regexes_are_reported_rather_than_raised(self):
+        # ``re.compile`` raises more than ``re.error`` for some malformed
+        # patterns, and each of them has to become an invalid format rather
+        # than escaping out of ``check``.
+        checker = FormatChecker()
+        cases = {
+            "[unterminated": re.error,
+            "(?u)(?a)": ValueError,
+            "a{4294967296}": OverflowError,
+            "(" * 500 + "a" + ")" * 500: RecursionError,
+        }
+        for pattern, expected in cases.items():
+            with self.subTest(pattern=pattern[:16]):
+                with self.assertRaises(expected):
+                    re.compile(pattern)
+                self.assertFalse(checker.conforms(pattern, "regex"))
+
+    def test_a_regex_format_failure_is_a_validation_error(self):
+        checker = FormatChecker()
+        validator = Draft4Validator(
+            {"properties": {"pattern": {"format": "regex"}}},
+            format_checker=checker,
+        )
+        with self.assertRaises(ValidationError) as cm:
+            validator.validate({"pattern": "(?u)(?a)"})
+        self.assertIsInstance(cm.exception.cause, ValueError)

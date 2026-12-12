@@ -1102,6 +1102,11 @@ class TestJsonPathRendering(TestCase):
     def test_underscore(self):
         self.validate_json_path_rendering("_", r"$['_']")
 
+    def test_trailing_newline(self):
+        # `$` also matches before a trailing newline, so a name like "x\n" was
+        # rendered as `$.x\n` and parsed back as the property "x".
+        self.validate_json_path_rendering("x\n", "$['x\n']")
+
     def test_double_quote(self):
         self.validate_json_path_rendering('"', """$['"']""")
 

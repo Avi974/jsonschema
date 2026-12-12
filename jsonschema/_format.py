@@ -418,7 +418,14 @@ with suppress(ImportError):
         return is_datetime("1970-01-01T" + instance)
 
 
-@_checks_drafts(name="regex", raises=re.error)
+# ``re.compile`` raises more than ``re.error`` for a malformed pattern: two
+# conflicting inline flags raise ``ValueError``, an oversized repetition raises
+# ``OverflowError`` and deeply nested groups exhaust the stack with
+# ``RecursionError``, so all of them have to be declared as expected failures.
+_REGEX_ERRORS = (re.error, ValueError, OverflowError, RecursionError)
+
+
+@_checks_drafts(name="regex", raises=_REGEX_ERRORS)
 def is_regex(instance: object) -> bool:
     if not isinstance(instance, str):
         return True
